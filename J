@@ -1,0 +1,111 @@
+local UIS = game:GetService("UserInputService")
+local RS = game:GetService("RunService")
+local lp = game:GetService("Players").LocalPlayer
+local remotes = game:GetService("ReplicatedStorage"):WaitForChild("Remotes"):WaitForChild("Events")
+
+-- Состояния
+_G.AutoFarmActive = false
+local isLocked = false
+
+-- Создание UI
+local ScreenGui = Instance.new("ScreenGui", game.CoreGui)
+ScreenGui.Name = "AtomicUltra_v10"
+
+local function round(parent, radius)
+    local corner = Instance.new("UICorner", parent)
+    corner.CornerRadius = UDim.new(0, radius)
+end
+
+-- Система перетаскивания (с учетом Lock)
+local function makeDraggable(frame, dragHandle)
+    local dragging, dragStart, startPos
+    dragHandle.InputBegan:Connect(function(input)
+        if isLocked then return end
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = frame.Position
+        end
+    end)
+    UIS.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+    UIS.InputEnded:Connect(function() dragging = false end)
+end
+
+-- Главное окно
+local Main = Instance.new("Frame", ScreenGui)
+Main.Size = UDim2.new(0, 220, 0, 180)
+Main.Position = UDim2.new(0.5, -110, 0.5, -90)
+Main.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+Main.BackgroundTransparency = 0.1
+round(Main, 15)
+makeDraggable(Main, Main)
+
+-- Неоновая обводка
+local Stroke = Instance.new("UIStroke", Main)
+Stroke.Color = Color3.fromRGB(0, 255, 150)
+Stroke.Thickness = 2
+Stroke.Transparency = 0.5
+
+local Title = Instance.new("TextLabel", Main)
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.Text = "ATOMIC FARMER"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+Title.BackgroundTransparency = 1
+
+-- Кнопка FARM
+local FarmBtn = Instance.new("TextButton", Main)
+FarmBtn.Size = UDim2.new(0, 180, 0, 45)
+FarmBtn.Position = UDim2.new(0, 20, 0, 55)
+FarmBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+FarmBtn.Text = "START FARM"
+FarmBtn.TextColor3 = Color3.new(1, 1, 1)
+FarmBtn.Font = Enum.Font.GothamBold
+FarmBtn.AutoButtonColor = false
+round(FarmBtn, 10)
+
+-- Кнопка LOCK
+local LockBtn = Instance.new("TextButton", Main)
+LockBtn.Size = UDim2.new(0, 180, 0, 35)
+LockBtn.Position = UDim2.new(0, 20, 0, 115)
+LockBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+LockBtn.Text = "UNLOCK"
+LockBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+LockBtn.Font = Enum.Font.GothamMedium
+round(LockBtn, 10)
+
+-- Логика кнопок
+FarmBtn.MouseButton1Click:Connect(function()
+    _G.AutoFarmActive = not _G.AutoFarmActive
+    if _G.AutoFarmActive then
+        FarmBtn.Text = "FARMING..."
+        FarmBtn.BackgroundColor3 = Color3.fromRGB(0, 100, 60)
+        Stroke.Color = Color3.fromRGB(0, 255, 150)
+        
+        -- Сам фарм цикл
+        task.spawn(function()
+            while _G.AutoFarmActive do
+                remotes.BuyBlock:FireServer()
+                remotes.FreeClaim:FireServer()
+                for i = 1, 6 do remotes.ClaimPlaytimeReward:FireServer(i) end
+                task.wait(2.5) -- Оптимальная задержка
+            end
+        end)
+    else
+        FarmBtn.Text = "START FARM"
+        FarmBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+        Stroke.Color = Color3.fromRGB(255, 50, 50)
+    end
+end)
+
+LockBtn.MouseButton1Click:Connect(function()
+    isLocked = not isLocked
+    LockBtn.Text = isLocked and "LOCKED" or "UNLOCK"
+    LockBtn.TextColor3 = isLocked and Color3.fromRGB(255, 50, 50) or Color3.fromRGB(200, 200, 200)
+end)
